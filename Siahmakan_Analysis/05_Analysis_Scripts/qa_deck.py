@@ -16,7 +16,7 @@ import sys
 from pptx import Presentation
 
 DECK = "Siahmakan_Analysis/03_Presentation/Siah_Makan_Engineering_Performance_Presentation.pptx"
-EXPECTED_SLIDES = 10
+EXPECTED_SLIDES = 11
 
 
 def main():

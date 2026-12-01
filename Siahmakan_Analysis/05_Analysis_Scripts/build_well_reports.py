@@ -258,8 +258,14 @@ def build_en(D, path):
     fig_path = f"{OUT}/{w}/Figures/{w}_fig_depth_time.png"
     if os.path.exists(fig_path):
         K.figure(doc, fig_path, 16.0,
-                 f"Figure 3-1: {w} depth against well day. Dashed verticals mark section starts, "
-                 f"labelled with nominal hole size; depth axis inverted (0 at top).")
+                 f"Figure 3-1: {w} depth against well day. The right-hand track names each "
+                 f"hole size; depth axis inverted (0 at top).")
+    fig_path = f"{OUT}/{w}/Figures/{w}_fig_depth_track.png"
+    if os.path.exists(fig_path):
+        K.figure(doc, fig_path, 14.4,
+                 f"Figure 3-2: {w} formation tops, lithology and casing shoes at measured "
+                 f"depth. Formation interpretations are those recorded in the reports; the "
+                 f"casing labels are the deepest recorded shoe for each string size.")
     if D["gaps"]:
         rows = [[g["gap_start"], g["gap_end"], g["gap_days"]] for g in D["gaps"]]
         K.table(doc, ["Gap start", "Gap end", "Days without report"], rows,
@@ -284,6 +290,21 @@ def build_en(D, path):
                    f"unplanned {fmt(sum(float(p['hours_npt_U'] or 0) for p in D['phases']),1)}. "
                    f"The three classes sum to the recorded total, so the NPT percentage quoted "
                    f"throughout uses all recorded operation hours as its denominator.", size=9)
+
+    K.heading(doc, "3.2  What each individual day was spent on", 2)
+    K.para_en(doc, "The phase table above aggregates the whole well and hides its shape: a well "
+                   "whose time is spread evenly across productive work and a well with one long "
+                   "fishing campaign can show the same phase percentages. This calendar keeps "
+                   "every day separate. Each cell is one rig day, coloured by the phase that "
+                   "recorded the most hours on that day; weeks run down the page, Saturday first, "
+                   "matching the day names used on the report sheets.",
+              align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+    fig_path = f"{OUT}/{w}/Figures/{w}_fig_activity_calendar.png"
+    if os.path.exists(fig_path):
+        K.figure(doc, fig_path, 13.2,
+                 f"Figure 3-3: {w} day-by-day activity. Cell colour is the dominant phase of "
+                 f"that rig day; blank cells are days with no recorded report. A contiguous "
+                 f"block of one colour is a campaign, not a scatter of days.")
 
     # ---------------- 4 ROP
     K.heading(doc, "4  Drilling Performance and Rate of Penetration", 1)
@@ -1070,8 +1091,14 @@ def build_fa(D, path):
     fig_path = f"{OUT}/{w}/Figures/{w}_fig_depth_time.png"
     if os.path.exists(fig_path):
         K.figure(doc, fig_path, 15.5,
-                 f"شکل ۳-۱: عمق چاه {w} بر حسب روز دکل. خطوط چین عمودی آغاز هر مقطع را با قطر "
-                 f"اسمی نشان می‌دهد؛ محور عمق معکوس است (صفر در بالا).", fa=True)
+                 f"شکل ۳-۱: عمق چاه {w} بر حسب روز دکل. نوار سمت راست قطر اسمی هر مقطع را "
+                 f"نشان می‌دهد؛ محور عمق معکوس است (صفر در بالا).", fa=True)
+    fig_path = f"{OUT}/{w}/Figures/{w}_fig_depth_track.png"
+    if os.path.exists(fig_path):
+        K.figure(doc, fig_path, 14.0,
+                 f"شکل ۳-۲: سقف سازندها، سنگ‌شناسی و کف‌پوش‌های جداری چاه {w} بر حسب عمق "
+                 f"اندازه‌گیری‌شده. تفسیر سازندها همان است که در گزارش‌ها ثبت شده؛ برچسب "
+                 f"جداری، عمیق‌ترین کف‌پوش ثبت‌شده برای هر سایز رشته است.", fa=True)
     if D["gaps"]:
         K.table(doc, ["آغاز شکاف", "پایان شکاف", "روزهای بدون گزارش"],
                 [[g["gap_start"], g["gap_end"], g["gap_days"]] for g in D["gaps"]],
@@ -1091,6 +1118,20 @@ def build_fa(D, path):
         p=fmt(sum(float(x["hours_productive"] or 0) for x in D["phases"]), 1),
         n=fmt(sum(float(x["hours_npt_N"] or 0) for x in D["phases"]), 1),
         u=fmt(sum(float(x["hours_npt_U"] or 0) for x in D["phases"]), 1)), size=9)
+
+    K.heading(doc, "۳-۲  هر روز به‌تنهایی صرف چه کاری شد", 2, fa=True)
+    K.para_fa(doc, "جدول فازها کل چاه را تجمیع می‌کند و شکل آن را پنهان می‌سازد: چاهی که "
+                   "زمانش به‌طور یکنواخت بین کار مولد پخش شده و چاهی با یک دورهٔ طولانی "
+                   "ماهیگیری، می‌توانند درصد فازهای یکسانی نشان دهند. این تقویم هر روز را "
+                   "جدا نگه می‌دارد. هر خانه یک روز دکل است و با فازی رنگ می‌شود که بیشترین "
+                   "ساعت آن روز را داشته؛ هفته‌ها از بالا به پایین و از شنبه آغاز می‌شوند، "
+                   "هم‌راستا با نام روزهایی که در برگه‌های گزارش به‌کار رفته است.")
+    fig_path = f"{OUT}/{w}/Figures/{w}_fig_activity_calendar.png"
+    if os.path.exists(fig_path):
+        K.figure(doc, fig_path, 13.2,
+                 f"شکل ۳-۳: فعالیت روزبه‌روز چاه {w}. رنگ هر خانه فاز غالب همان روز دکل است؛ "
+                 f"خانه‌های خالی روزهایی هستند که گزارش ثبت‌شده ندارند. یک بلوک پیوسته با "
+                 f"یک رنگ، یک دورهٔ کاری است، نه پراکندگی روزها.", fa=True)
 
     # ---------------- 4
     K.heading(doc, FA["sec4"], 1, fa=True)

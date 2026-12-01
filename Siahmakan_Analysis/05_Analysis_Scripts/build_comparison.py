@@ -137,6 +137,15 @@ def build_en(C, M, N, S, F, T, B, D, path):
              "Figure 2-1: Planned versus recorded depth and duration for each well.")
     K.figure(doc, f"{FIG}/fig_npt_pct.png", 13.0,
              "Figure 2-2: Share of non-productive time in recorded operation hours.")
+    K.figure(doc, f"{FIG}/fig_npt_bullet.png", 13.5,
+             "Figure 2-3: Each well's NPT share as a deviation from the field median. "
+             "The reference is the median of these four wells, not an external target "
+             "or an industry benchmark.")
+    K.figure(doc, f"{FIG}/fig_duration_cascade.png", 15.5,
+             "Figure 2-4: Calendar days per well against its programme plan. The overrun "
+             "is apportioned between NPT and the rest in proportion to each well's own "
+             "non-productive share of recorded hours; it is an apportionment of elapsed "
+             "days, not a separately measured figure.")
 
     K.heading(doc, "2.2  Drilling efficiency by hole section", 2)
     K.para_en(doc, "Sections are compared only where the nominal hole size and the section objective "
@@ -448,6 +457,14 @@ def build_fa(C, M, N, S, F, T, B, D, path):
              "شکل ۲-۱: مقایسه عمق و مدت برنامه‌ریزی‌شده با مقادیر ثبت‌شده.", fa=True)
     K.figure(doc, f"{FIG}/fig_npt_pct.png", 12.5,
              "شکل ۲-۲: سهم زمان غیرمولد از کل ساعات عملیات ثبت‌شده.", fa=True)
+    K.figure(doc, f"{FIG}/fig_npt_bullet.png", 13.0,
+             "شکل ۲-۳: سهم زمان غیرمولد هر چاه به‌صورت انحراف از میانهٔ میدان. مرجع، "
+             "میانهٔ همین چهار چاه است، نه یک هدف بیرونی یا معیار صنعتی.", fa=True)
+    K.figure(doc, f"{FIG}/fig_duration_cascade.png", 15.0,
+             "شکل ۲-۴: روزهای تقویمی هر چاه در برابر برنامهٔ آن. افزایش مدت، به نسبت "
+             "سهم زمان غیرمولد همان چاه از ساعات ثبت‌شده، بین زمان غیرمولد و بقیه "
+             "تقسیم شده است؛ این یک تقسیم‌بندی از روزهای سپری‌شده است، نه یک اندازه‌گیری "
+             "مستقل.", fa=True)
 
     K.heading(doc, "۲-۱  راندمان حفاری به تفکیک مقطع", 2, fa=True)
     rows = []

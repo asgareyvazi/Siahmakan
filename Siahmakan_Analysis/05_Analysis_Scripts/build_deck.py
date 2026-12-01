@@ -124,7 +124,7 @@ def slide_title(slide, title, sub=None):
                 size=13, color=TEAL)
 
 
-def footer(slide, n, total=10):
+def footer(slide, n, total=11):
     textbox(slide, Inches(0.55), Inches(7.05), Inches(9.0), Inches(0.32),
             "میدان سیاه‌مکان — مرور جامع مهندسی حفاری، تکمیل و عملکرد چاه‌ها",
             size=9, color=GREY)
@@ -366,6 +366,19 @@ def build():
         "SI-009 استثناست: یک رخداد کنترل چاه ۵۲۵ ساعت عملیات و ۲۴۳ ساعت کشتن چاه مصرف کرد.",
         "تفکیک مهم است: زمان انتظار با قرارداد و لجستیک حل می‌شود، مشکل چاه با مهندسی.",
     ], size=11)
+
+    # ---------------- slide 6b: the two worst wells, day by day
+    s = prs.slides.add_slide(blank)
+    slide_title(s, "دو چاه، روز به روز",
+                "هر خانه یک روز دکل است؛ رنگ، فاز غالب آن روز. تفاوت این دو تصویر، تفاوت دو "
+                "نوع مشکل است — نه تفاوت دو عدد.")
+    picture(s, f"{WELL_FIG}/SI-007/Figures/SI-007_fig_activity_calendar.png",
+            Inches(0.45), Inches(1.30), width=Inches(6.05), max_bottom=Inches(6.45))
+    picture(s, f"{WELL_FIG}/SI-009/Figures/SI-009_fig_activity_calendar.png",
+            Inches(6.85), Inches(1.30), width=Inches(6.05), max_bottom=Inches(6.45))
+    caption(s, "SI-007 (چپ): ۴۹۸ روز با یک بلوک پیوستهٔ قرمز — دورهٔ ماهیگیری — که کل برنامه را "
+               "بلعید. SI-009 (راست): ۱۰۹ روز، کوتاه، اما با یک بریدگی نارنجی در میانه که "
+               "رخداد کنترل چاه است.", Inches(6.55))
 
     # ---------------- slide 7: completion and integrity
     s = prs.slides.add_slide(blank)

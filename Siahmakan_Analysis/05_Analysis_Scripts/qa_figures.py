@@ -51,6 +51,26 @@ def audit(name, fig):
                 if ov is not None and ov.width > 2 and ov.height > 2:
                     problems.append(
                         f"{name}: text overlap {boxes[i][0]!r} <-> {boxes[j][0]!r}")
+    # legend against text: the check that was missing when a legend landed
+    # squarely on a row of tick labels and every test still passed
+    for ax in fig.axes:
+        leg = ax.get_legend()
+        legs = [leg] if leg is not None else []
+        for L in legs + list(fig.legends):
+            lb = L.get_window_extent(r)
+            for t in list(ax.texts) + list(ax.get_xticklabels()) + list(ax.get_yticklabels()):
+                if not t.get_text().strip() or not t.get_visible():
+                    continue
+                try:
+                    tb = t.get_window_extent(r)
+                except Exception:
+                    continue
+                ov = lb.intersection(lb, tb)
+                if ov is not None and ov.width > 4 and ov.height > 3:
+                    problems.append(
+                        f"{name}: legend covers text {t.get_text()[:24]!r}")
+                    break
+
     # legend on data
     for ax in fig.axes:
         leg = ax.get_legend()
@@ -76,6 +96,15 @@ def run():
         return orig_save(fig, path, note)
     BF._save = cap
     BF.main()
+    # the template-derived figures are produced by a second module; audit them
+    # through the same hook or half the figure set goes unchecked
+    import importlib
+    try:
+        BFT = importlib.import_module("build_figures_templates")
+        BFT.BF = BF
+        BFT.main()
+    except Exception as exc:          # a missing module must not mask the audit
+        problems.append(f"template figures could not be audited: {exc}")
     return problems
 
 ps = run()

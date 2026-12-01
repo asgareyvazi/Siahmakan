@@ -351,17 +351,159 @@ def build_dashboard(wb, rows):
     return ws
 
 
+def build_activity(wb):
+    """A conditional-formatted day grid: the Gantt template's actual mechanism.
+
+    That template is not a chart. It is a matrix of DAYS x TASKS where each cell
+    holds a state string and a conditional format turns the string into a fill.
+    Rebuilt here with rig days on the rows and the four wells on the columns, so
+    one screen shows which wells were busy on the same calendar day and where the
+    bad wells diverge. Uses the same Data -> view separation as the rest.
+    """
+    from openpyxl.formatting.rule import FormulaRule
+    ws = wb.create_sheet("Activity")
+    ws.sheet_view.showGridLines = False
+
+    ws["A1"] = "DAY-BY-DAY ACTIVITY"
+    ws["A1"].font = Font(name="Calibri", size=16, bold=True, color=WHITE)
+    ws["A1"].fill = PatternFill("solid", fgColor=INK_FILL)
+    ws.merge_cells("A1:F2")
+    ws["A1"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
+
+    ws["A3"] = ("Dominant phase of each rig day, from the 24-hour operation table. "
+                "Conditional formatting turns the phase name into a colour, which is "
+                "how the Gantt template in the template library works.")
+    ws["A3"].font = Font(name="Calibri", size=9, italic=True, color=MUTED)
+    ws.merge_cells("A3:F3")
+
+    header = ["Rig day"] + WELLS
+    for j, h in enumerate(header, start=1):
+        c = ws.cell(row=5, column=j, value=h)
+        c.font = Font(name="Calibri", size=9, bold=True, color=WHITE)
+        c.fill = PatternFill("solid", fgColor=NAVY)
+        c.alignment = Alignment(horizontal="center", vertical="center")
+    ws.column_dimensions["A"].width = 8
+    for L in "BCDEF":
+        ws.column_dimensions[L].width = 15
+
+    phase_of = {}
+    max_day = 0
+    for w in WELLS:
+        ops = rcsv(f"{BASE}/04_Engineering_Datasets/{w}_operations.csv")
+        byday = {}
+        for r in ops:
+            try:
+                d = int(float(r["rig_days"]))
+            except (TypeError, ValueError):
+                continue
+            byday.setdefault(d, {})
+            code = r["code"]
+            byday[d][code] = byday[d].get(code, 0) + (float(r["hrs"] or 0))
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "aw", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "analyse_wells.py"))
+        if "aw" not in globals():
+            globals()["aw"] = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(globals()["aw"])
+        PH = globals()["aw"].PHASE
+        dom = {}
+        for d, codes in byday.items():
+            byph = {}
+            for code, hrs in codes.items():
+                ph = PH.get(code, "Unclassified")
+                byph[ph] = byph.get(ph, 0) + hrs
+            dom[d] = max(byph.items(), key=lambda kv: kv[1])[0] if byph else ""
+        phase_of[w] = dom
+        max_day = max([max_day] + list(dom))
+
+    for i in range(max_day):
+        d = i + 1
+        ws.cell(row=6 + i, column=1, value=d).font = Font(
+            name="Calibri", size=8, color=MUTED)
+        for j, w in enumerate(WELLS, start=2):
+            v = phase_of[w].get(d, "")
+            c = ws.cell(row=6 + i, column=j, value=v)
+            c.font = Font(name="Calibri", size=7, color=WHITE)
+            c.alignment = Alignment(horizontal="center", vertical="center")
+    ws.freeze_panes = "B6"
+
+    # one conditional rule per phase, exactly the template's mechanism
+    fills = {
+        "Drilling": "12395C", "Trip & Hole Conditioning": "2C5F8A",
+        "Circulation & Fluid Treatment": "6D8CA8", "Casing & Cementing": "0F7A78",
+        "Wellhead & BOP": "3E9C9A", "Evaluation & Logging": "8FBFC0",
+        "Testing & Stimulation": "A9CFD0",
+        "Completion & Intervention": "7E8FA0", "Hole Problem": "B3261E",
+        "Rig Service": "9AA7B4", "Waiting / Standby": "D98C00",
+        "Unclassified": "C9D2DA",
+    }
+    rng = f"B6:E{5 + max_day}"
+    for phase, hexfill in fills.items():
+        ws.conditional_formatting.add(
+            rng, FormulaRule(formula=[f'B6="{phase}"'],
+                             fill=PatternFill("solid", bgColor=hexfill),
+                             stopIfTrue=False))
+
+    # legend
+    lr = 8 + max_day
+    ws.cell(row=lr, column=1, value="Legend").font = Font(
+        name="Calibri", size=9, bold=True, color=NAVY)
+    for k, (phase, hexfill) in enumerate(fills.items()):
+        row = lr + 1 + k // 3
+        col = 1 + (k % 3) * 2
+        sw = ws.cell(row=row, column=col, value="")
+        sw.fill = PatternFill("solid", fgColor=hexfill)
+        sw.border = HAIR
+        ws.cell(row=row, column=col + 1, value=phase).font = Font(
+            name="Calibri", size=8, color=BODY)
+    return ws
+
+
 def main():
     rows = rcsv(f"{CALC}/comparison_matrix.csv")
     wb = Workbook()
     build_data(wb, rows)
     build_processing(wb, rows)
     build_dashboard(wb, rows)
+    build_activity(wb)
     wb.properties.title = "Siah Makan well performance dashboard"
     wb.properties.creator = "Siah Makan analysis package"
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     wb.save(OUT)
+    _force_opaque(OUT)
     print(OUT)
+
+
+def _force_opaque(path):
+    """Set every colour's alpha byte to FF.
+
+    openpyxl writes a six-digit hex as 00RRGGBB, and 00 is an alpha of zero -
+    a transparent fill. Excel tolerates it, but a strict reader (and some
+    LibreOffice builds) renders those cells as no fill at all, which would have
+    silently removed every header band and every conditional-format colour in
+    this workbook. Rewriting the alpha byte removes the ambiguity.
+    """
+    import re
+    import shutil
+    import tempfile
+    import zipfile
+
+    tmp = tempfile.mkdtemp()
+    out = os.path.join(tmp, "fixed.xlsx")
+    pat = re.compile(r'(rgb=")00([0-9A-Fa-f]{6})(")')
+    with zipfile.ZipFile(path) as zin, \
+            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename.endswith(".xml"):
+                txt = data.decode("utf-8")
+                if 'rgb="00' in txt:
+                    txt = pat.sub(r"\1FF\2\3", txt)
+                data = txt.encode("utf-8")
+            zout.writestr(item, data)
+    shutil.move(out, path)
+    shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

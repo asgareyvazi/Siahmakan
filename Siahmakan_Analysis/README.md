@@ -67,6 +67,7 @@ python3 Siahmakan_Analysis/05_Analysis_Scripts/extract_ddrs.py     # XLSX -> per
 python3 Siahmakan_Analysis/05_Analysis_Scripts/analyse_wells.py   # derived calculation tables
 python3 Siahmakan_Analysis/05_Analysis_Scripts/build_overview.py  # scope / coverage registers
 python3 Siahmakan_Analysis/05_Analysis_Scripts/build_figures.py   # 8 per-well + 9 field figures
+python3 Siahmakan_Analysis/05_Analysis_Scripts/build_figures_templates.py  # 8 calendar/track + 2 field
 python3 Siahmakan_Analysis/05_Analysis_Scripts/build_well_reports.py   # 8 per-well DOCX
 python3 Siahmakan_Analysis/05_Analysis_Scripts/build_comparison.py     # 2 comparison DOCX
 python3 Siahmakan_Analysis/05_Analysis_Scripts/build_deck.py           # 1 PPTX
@@ -101,6 +102,28 @@ Three constraints shaped it, and they are worth knowing before changing it:
 Figure geometry is checked automatically, not by eye: `qa_figures.py` measures
 every text box and legend and fails on overlaps, clipped labels, or a legend
 sitting on top of a data mark.
+
+## What the template library actually contributed
+
+The Drive folder holds 200+ spreadsheet templates. None of their data is useful
+here - it is HR presence, retail sales, branch performance - and their formulas
+cannot run outside Excel. Their value was four **chart types** the package was
+missing. Each was rebuilt on the Siah Makan numbers:
+
+| Type | Learned from | Answers |
+|---|---|---|
+| Activity calendar | `gantt-chart-template-for-project-management` | what each of the 412/495/209/109 days was spent on |
+| Deviation bar | `how-to-create-speedometer-for-game-design-dashboard` | which wells beat the field's own median NPT |
+| Depth track | (well-log convention; the templates lack it) | formations and casing at measured depth |
+| Duration cascade | the dashboard templates | where the calendar went, against plan |
+
+`02_Asset_Comparison/Figures/fig_template_ideas.png` shows all four side by side.
+
+Two of these replaced an earlier attempt that was **worse**, and the reason is
+worth recording: a speedometer needs an arbitrary maximum, and an interquartile
+band over four wells is not a distribution. The deviation bar against the median
+is the honest version. Likewise a violin plot of 8-16 bit runs implied a density
+the sample cannot support, so it became a strip plot.
 
 ## Conventions and deliberate choices
 
