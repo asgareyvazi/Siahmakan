@@ -16,6 +16,7 @@ estimated unless the report says so in the same sentence.
 | The cross-well comparison (the one-picture answer) | `02_Asset_Comparison/Siah_Makan_Comparison_Report_EN.docx` or `..._FA.docx` |
 | One well in depth | `01_Well_Reports/SI-006/..._EN.docx` (repeat for 007, 008, 009) |
 | A presentation to walk through | `03_Presentation/Siah_Makan_Engineering_Performance_Presentation.pptx` |
+| A live Excel dashboard (change a number, charts recalculate) | `02_Asset_Comparison/Siah_Makan_Well_Dashboard.xlsx` |
 | The raw numbers to check or re-use | `04_Engineering_Datasets` |
 | How each figure was computed | report Appendix D, and `05_Analysis_Scripts` |
 | Whether to trust any of it | `06_QA_Reports/QA_Report.md` and `Language_and_Layout_QA.md` |
@@ -26,7 +27,8 @@ estimated unless the report says so in the same sentence.
 Siahmakan_Analysis/
   00_Project_Overview/     scope, source inventory, data-coverage and data-gap registers
   01_Well_Reports/         per-well engineering report, EN + FA, with that well's figures
-  02_Asset_Comparison/     four-well comparison report, EN + FA, and the 9 field figures
+  02_Asset_Comparison/     four-well comparison report, EN + FA, the 9 field figures,
+                           and the live Excel dashboard
   03_Presentation/         10-slide Persian deck
   04_Engineering_Datasets/ extracted per-well CSVs + Calculations/ derived tables
   05_Analysis_Scripts/     the pipeline that produced everything above
@@ -68,13 +70,37 @@ python3 Siahmakan_Analysis/05_Analysis_Scripts/build_figures.py   # 8 per-well +
 python3 Siahmakan_Analysis/05_Analysis_Scripts/build_well_reports.py   # 8 per-well DOCX
 python3 Siahmakan_Analysis/05_Analysis_Scripts/build_comparison.py     # 2 comparison DOCX
 python3 Siahmakan_Analysis/05_Analysis_Scripts/build_deck.py           # 1 PPTX
+python3 Siahmakan_Analysis/05_Analysis_Scripts/build_dashboard_xlsx.py # live XLSX dashboard
 python3 Siahmakan_Analysis/05_Analysis_Scripts/run_qa.py               # 76 numeric checks
 python3 Siahmakan_Analysis/05_Analysis_Scripts/qa_language.py          # language + OOXML checks
 python3 Siahmakan_Analysis/05_Analysis_Scripts/qa_deck.py              # slide geometry checks
+python3 Siahmakan_Analysis/05_Analysis_Scripts/qa_figures.py           # figure collision checks
 ```
 
 `extract_ddrs.py` rewrites every dataset and takes about a minute; the later
 scripts are idempotent and can be re-run individually.
+
+## One design system
+
+`05_Analysis_Scripts/design_system.py` is the single source of visual truth, and
+every figure, Word report and slide imports from it. Changing the palette there
+changes all 17 figures, all 10 documents and the deck in one edit.
+
+Three constraints shaped it, and they are worth knowing before changing it:
+
+* **The four well colours survive greyscale.** Their relative luminance is
+  strictly increasing (0.022 / 0.065 / 0.270 / 0.384, minimum gap 0.043), so
+  the wells stay distinguishable in a printed black-and-white report and under
+  deuteranopia - the first palette tried failed this and was discarded.
+* **Amber is reserved.** It means "this is the finding" and is never used as a
+  category colour, so a reader learns to look where it appears.
+* **Chart text is English only.** matplotlib cannot shape Arabic script, so a
+  Persian axis label renders as disconnected letters. Persian captions carry the
+  meaning inside the documents; the figures stay English.
+
+Figure geometry is checked automatically, not by eye: `qa_figures.py` measures
+every text box and legend and fails on overlaps, clipped labels, or a legend
+sitting on top of a data mark.
 
 ## Conventions and deliberate choices
 

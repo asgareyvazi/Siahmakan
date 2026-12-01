@@ -410,7 +410,11 @@ def npt_register(d):
         for code in list(open_ev):
             if code not in present:
                 events.append(open_ev.pop(code))
-        for code in present:
+        # `present` is a set, and Python randomises string hashing per process,
+        # so iterating it made the tie order of equal-hour events differ between
+        # runs. Sorting here and adding a full tie-break below makes the CSVs
+        # byte-identical run to run, which is what "reproducible" has to mean.
+        for code in sorted(present):
             lst = [o for o in by_date[dt] if o["code"] == code]
             hrs = sum(fnum(o["hrs"], 0) for o in lst)
             if code in open_ev:
@@ -444,7 +448,7 @@ def npt_register(d):
             ev["span_days"] = (b - a).days + 1
         except TypeError:
             ev["span_days"] = None
-    events.sort(key=lambda e: -e["hours"])
+    events.sort(key=lambda e: (-e["hours"], e["start_date"] or "", e["code"]))
     for i, ev in enumerate(events, 1):
         ev["event_id"] = f"{d['well']}-NPT-{i:03d}"
     return events

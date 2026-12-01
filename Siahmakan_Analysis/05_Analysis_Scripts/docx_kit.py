@@ -17,6 +17,8 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
+import design_system as DS
+
 EN_FONT = "Times New Roman"
 FA_FONT = "B Nazanin"
 
@@ -42,9 +44,14 @@ def fa_number(text):
     return t
 
 
-ACCENT = RGBColor(0x1F, 0x4E, 0x79)
-ACCENT2 = RGBColor(0xC0, 0x00, 0x00)
-GREY = RGBColor(0x59, 0x59, 0x59)
+_r = DS.hex_to_rgb
+ACCENT = RGBColor(*_r(DS.DOC["heading"]))      # navy, matches the figures
+ACCENT2 = RGBColor(*_r(DS.DOC["accent"]))      # amber, the attention colour
+GREY = RGBColor(*_r(DS.DOC["caption"]))        # muted, captions and notes
+INK_RGB = RGBColor(*_r(DS.DOC["body"]))
+RULE_HEX = DS.DOC["table_border"]
+STRIPE_HEX = DS.DOC["table_stripe"]
+HEADER_HEX = DS.DOC["table_header_bg"]
 
 
 # --------------------------------------------------------------------------- #
@@ -146,6 +153,9 @@ def style_document(doc):
         s.paragraph_format.space_before = Pt(10 if i <= 2 else 8)
         s.paragraph_format.space_after = Pt(4)
         s.paragraph_format.keep_with_next = True
+        if i <= 2:
+            _bottom_rule(s.element.get_or_add_pPr(), RULE_HEX,
+                         size=12 if i == 1 else 6, space=4)
 
 
 # --------------------------------------------------------------------------- #
@@ -249,6 +259,43 @@ def bullets(doc, items, fa=False, size=None):
 # --------------------------------------------------------------------------- #
 # tables
 # --------------------------------------------------------------------------- #
+def _bottom_rule(pPr, hexcolor, size=8, space=2):
+    """A hairline rule under a paragraph - the figure titles' rule, in Word."""
+    pBdr = pPr.find(qn("w:pBdr"))
+    if pBdr is None:
+        pBdr = OxmlElement("w:pBdr")
+        pPr.append(pBdr)
+    bottom = OxmlElement("w:bottom")
+    bottom.set(qn("w:val"), "single")
+    bottom.set(qn("w:sz"), str(size))
+    bottom.set(qn("w:space"), str(space))
+    bottom.set(qn("w:color"), hexcolor.lstrip("#"))
+    pBdr.append(bottom)
+
+
+def _cell_borders(cell, hexcolor, sz=4):
+    """Replace Word's heavy default grid with a single hairline colour."""
+    tcPr = cell._tc.get_or_add_tcPr()
+    old = tcPr.find(qn("w:tcBorders"))
+    if old is not None:
+        tcPr.remove(old)
+    borders = OxmlElement("w:tcBorders")
+    for edge in ("top", "left", "bottom", "right"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), str(sz))
+        el.set(qn("w:space"), "0")
+        el.set(qn("w:color"), hexcolor.lstrip("#"))
+        borders.append(el)
+    # tcBorders must precede shd/vAlign in tcPr, so insert by schema position
+    # rather than appending; normalise_ooxml would otherwise have to repair it
+    anchor = tcPr.find(qn("w:tcW"))
+    if anchor is None:
+        tcPr.insert(0, borders)
+    else:
+        tcPr.insert(list(tcPr).index(anchor) + 1, borders)
+
+
 def _shade(cell, hexcolor):
     tcPr = cell._tc.get_or_add_tcPr()
     shd = OxmlElement("w:shd")
@@ -258,8 +305,10 @@ def _shade(cell, hexcolor):
     tcPr.append(shd)
 
 
-def table(doc, header, rows, widths=None, fa=False, size=8.5, header_fill="1F4E79",
+def table(doc, header, rows, widths=None, fa=False, size=8.5, header_fill=None,
           align_right_cols=None, caption=None, caption_prefix="Table"):
+    if header_fill is None:
+        header_fill = HEADER_HEX.lstrip("#")
     t = doc.add_table(rows=1, cols=len(header))
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -276,7 +325,7 @@ def table(doc, header, rows, widths=None, fa=False, size=8.5, header_fill="1F4E7
         set_run_font(r, FA_FONT if fa else EN_FONT, size, True,
                      RGBColor(0xFF, 0xFF, 0xFF), rtl=fa)
         _shade(hdr[i], header_fill)
-    for row in rows:
+    for r_i, row in enumerate(rows):
         cells = t.add_row().cells
         for i, v in enumerate(row):
             cells[i].text = ""
@@ -298,6 +347,15 @@ def table(doc, header, rows, widths=None, fa=False, size=8.5, header_fill="1F4E7
                 continue
             r = p.add_run(txt)
             set_run_font(r, EN_FONT, size, False, None, rtl=False)
+        # banded rows: the template's zebra, at a very low contrast so it reads
+        # as guidance rather than as a second colour
+        if r_i % 2 == 1:
+            for c in cells:
+                _shade(c, STRIPE_HEX.lstrip("#"))
+    # hairlines after the fact, so they also apply to cells we just shaded
+    for r_i, row_cells in enumerate(t.rows):
+        for c in row_cells.cells:
+            _cell_borders(c, HEADER_HEX if r_i == 0 else RULE_HEX)
     if widths:
         for row in t.rows:
             for i, w in enumerate(widths):
@@ -630,13 +688,96 @@ def _fix_block(xml, tag, order):
 
 
 def _split_children(inner, order):
-    import re
+    """Split an element body into its top-level children, preserving everything.
+
+    The first version of this used a regular expression, which silently dropped
+    any child that contained nested elements - a <w:tcBorders> block vanished
+    entirely, so the table hairlines never reached the file while every QA count
+    still looked healthy. A hand-written scanner that balances tags cannot lose
+    content, which matters because this is the only thing standing between our
+    generated XML and a document Word refuses to open.
+    """
     idx = {n: i for i, n in enumerate(order)}
-    tokens = re.findall(r"<(?!/)[^>]+/>|<(?!/)[^>]+>[^<]*</[^>]+>|[^<]+", inner)
+    tokens = []
+    i, n = 0, len(inner)
+    while i < n:
+        if inner[i] != "<":
+            j = inner.find("<", i)
+            j = n if j == -1 else j
+            tokens.append(inner[i:j])
+            i = j
+            continue
+        if inner.startswith("<!--", i):
+            j = inner.find("-->", i) + 3
+            tokens.append(inner[i:j]); i = j
+            continue
+        gt = _tag_end(inner, i)
+        head = inner[i:gt + 1]
+        if head.endswith("/>"):
+            tokens.append(head); i = gt + 1
+            continue
+        name = _tag_name(head)
+        end = _matching_close(inner, gt + 1, name)
+        tokens.append(inner[i:end]); i = end
+
     keyed = []
     for pos, t in enumerate(tokens):
-        m = re.match(r"<([A-Za-z0-9]+:)?([A-Za-z0-9]+)", t)
-        name = m.group(2) if m else None
-        keyed.append((idx.get(name, 999) if name else 1000, pos, t))
+        if t.startswith("<"):
+            name = _tag_name(t)
+            key = idx.get(name, 999)
+        else:
+            key = 1000          # character data keeps its position at the end
+        keyed.append((key, pos, t))
     keyed.sort(key=lambda x: (x[0], x[1]))
     return [t for _, _, t in keyed]
+
+
+def _tag_end(s, i):
+    """Index of the '>' that closes the tag starting at s[i], quotes respected."""
+    q = None
+    j = i + 1
+    while j < len(s):
+        c = s[j]
+        if q:
+            if c == q:
+                q = None
+        elif c in "\"'":
+            q = c
+        elif c == ">":
+            return j
+        j += 1
+    return len(s) - 1
+
+
+def _tag_name(head):
+    """'<w:tcPr ...>' -> 'tcPr' (namespace prefix dropped)."""
+    m = __import__("re").match(r"<([A-Za-z0-9]+:)?([A-Za-z0-9]+)", head)
+    return m.group(2) if m else ""
+
+
+def _matching_close(s, i, name):
+    """Index just past the </name> that balances the element opened before i."""
+    depth = 1
+    j = i
+    open_re = __import__("re").compile(r"<(?!/)([A-Za-z0-9]+:)?%s[\s/>]" % name)
+    close_re = __import__("re").compile(r"</([A-Za-z0-9]+:)?%s\s*>" % name)
+    while j < len(s):
+        nxt = s.find("<", j)
+        if nxt == -1:
+            return len(s)
+        if s.startswith("<!--", nxt):
+            j = s.find("-->", nxt) + 3
+            continue
+        gt = _tag_end(s, nxt)
+        if s.startswith("</", nxt):
+            m = close_re.match(s, nxt)
+            if m:
+                depth -= 1
+                if depth == 0:
+                    return m.end()
+            j = gt + 1
+        else:
+            if open_re.match(s, nxt) and not s[nxt:gt + 1].endswith("/>"):
+                depth += 1
+            j = gt + 1
+    return len(s)

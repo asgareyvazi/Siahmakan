@@ -21,12 +21,20 @@ FIG = "Siahmakan_Analysis/02_Asset_Comparison/Figures"
 WELL_FIG = "Siahmakan_Analysis/01_Well_Reports"
 W = RC.WELLS
 
-NAVY = RGBColor(0x1F, 0x3E, 0x63)
-TEAL = RGBColor(0x1F, 0x6F, 0x8B)
-RED = RGBColor(0xB0, 0x1E, 0x2E)
-GREY = RGBColor(0x59, 0x59, 0x59)
-LGREY = RGBColor(0xEF, 0xEF, 0xEF)
+# Deck chrome comes from the same tokens as the figures and the Word reports,
+# so a slide, its chart and the underlying report are visibly one document set.
+import design_system as DS
+
+NAVY = RGBColor(*DS.hex_to_rgb(DS.DOC["heading"]))
+TEAL = RGBColor(*DS.hex_to_rgb(DS.TEAL))
+RED = RGBColor(*DS.hex_to_rgb(DS.BAD if "BAD" in DS.DOC else DS.DOC["bad"]))
+GREY = RGBColor(*DS.hex_to_rgb(DS.DOC["caption"]))
+LGREY = RGBColor(*DS.hex_to_rgb(DS.DOC["table_stripe"]))
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+INK_RGB = RGBColor(*DS.hex_to_rgb(DS.DOC["body"]))
+AMBER_RGB = RGBColor(*DS.hex_to_rgb(DS.DOC["accent"]))
+RULE_RGB = RGBColor(*DS.hex_to_rgb(DS.GRID))
+BACKDROP = RGBColor(*DS.hex_to_rgb(DS.INK))
 
 FA_FONT = "B Nazanin"
 EN_FONT = "Arial"
@@ -107,8 +115,12 @@ def slide_title(slide, title, sub=None):
     bar.line.fill.background()
     textbox(slide, Inches(0.55), Inches(0.22), Inches(12.2), Inches(0.6), title,
             size=26, bold=True, color=NAVY)
+    rule = slide.shapes.add_shape(1, Inches(0.55), Inches(0.90), Inches(12.22), Inches(0.012))
+    rule.fill.solid()
+    rule.fill.fore_color.rgb = RULE_RGB
+    rule.line.fill.background()
     if sub:
-        textbox(slide, Inches(0.55), Inches(0.82), Inches(12.2), Inches(0.4), sub,
+        textbox(slide, Inches(0.55), Inches(0.96), Inches(12.2), Inches(0.4), sub,
                 size=13, color=TEAL)
 
 
@@ -224,7 +236,7 @@ def build():
     s = prs.slides.add_slide(blank)
     bg = s.shapes.add_shape(1, 0, 0, Inches(13.333), Inches(7.5))
     bg.fill.solid()
-    bg.fill.fore_color.rgb = NAVY
+    bg.fill.fore_color.rgb = BACKDROP
     bg.line.fill.background()
     textbox(s, Inches(0.8), Inches(1.55), Inches(11.7), Inches(1.1),
             "میدان سیاه‌مکان", size=48, bold=True, color=WHITE)
@@ -232,18 +244,18 @@ def build():
             "مرور جامع مهندسی حفاری، تکمیل و عملکرد چاه‌ها", size=26, color=WHITE)
     ln = s.shapes.add_shape(1, Inches(8.4), Inches(3.85), Inches(4.1), Inches(0.045))
     ln.fill.solid()
-    ln.fill.fore_color.rgb = RGBColor(0x8F, 0xB4, 0xD1)
+    ln.fill.fore_color.rgb = AMBER_RGB
     ln.line.fill.background()
     textbox(s, Inches(0.8), Inches(4.15), Inches(11.7), Inches(0.5),
             "دوره گزارش‌دهی: ۱۷ مارس ۲۰۲۱ تا ۲۵ آوریل ۲۰۲۳", size=16,
-            color=RGBColor(0xD6, 0xE4, 0xF0))
+            color=RGBColor(0xDC, 0xE3, 0xEA))
     textbox(s, Inches(0.8), Inches(4.7), Inches(11.7), Inches(0.5),
             f"چاه‌های شناسایی‌شده: {fa(4)}   |   چاه‌های تحلیل‌شده: {fa(4)}   |   "
             f"گزارش‌های روزانه پردازش‌شده: {fa(f'{tot_ddr:,}')}", size=16,
-            color=RGBColor(0xD6, 0xE4, 0xF0))
+            color=RGBColor(0xDC, 0xE3, 0xEA))
     textbox(s, Inches(0.8), Inches(5.35), Inches(11.7), Inches(0.5),
             "تهیه‌شده از گزارش‌های حفاری روزانه اصلی — نسخه ۱٫۰ — ۲۰۲۶-۱۱-۲۴",
-            size=13, color=RGBColor(0xA9, 0xC2, 0xD8))
+            size=13, color=RGBColor(0x9F, 0xAD, 0xBA))
 
     # ---------------- slide 2: asset overview
     s = prs.slides.add_slide(blank)
@@ -397,14 +409,15 @@ def build():
     ], size=12.5, space=14)
     ln = s.shapes.add_shape(1, Inches(6.63), Inches(1.35), Inches(0.02), Inches(4.9))
     ln.fill.solid()
-    ln.fill.fore_color.rgb = RGBColor(0xC8, 0xD3, 0xDF)
+    ln.fill.fore_color.rgb = RULE_RGB
     ln.line.fill.background()
 
     # ---------------- slide 9: lifecycle economics (duration, no cost)
     s = prs.slides.add_slide(blank)
     slide_title(s, "اقتصاد چرخه عمر: آنچه داده داریم و آنچه نداریم",
                 "داده هزینه در منابع وجود ندارد؛ به‌جای آن، توزیع زمان و هشدار دامنه ارائه می‌شود")
-    picture(s, f"{FIG}/fig_phase_hours.png", Inches(0.45), Inches(1.25), width=Inches(8.25))
+    picture(s, f"{FIG}/fig_phase_hours.png", Inches(0.45), Inches(1.32),
+            width=Inches(7.75), max_bottom=Inches(6.30))
     rows = []
     for w in W:
         rows.append([w, fmt(C[w]["drilling_hours"], 0), fmt(C[w]["casing_hours"], 0),
